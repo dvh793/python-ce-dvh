@@ -1,3 +1,9 @@
+"""Gestor de clientes de Alisios Renovables, S.L. — versión POO.
+
+Ampliación: cada pedido guarda un concepto (clase Pedido) y el menú
+incluye la opción 6, «Ver pedidos de un cliente».
+Mejora: la opción 4 muestra el pedido mayor con IGIC.
+"""
 class Pedido:
     IGIC = 0.07
     def __init__(self, importe: float, concepto: str = "varios"):
@@ -11,7 +17,7 @@ class Pedido:
         return round(self.importe * (1 + Pedido.IGIC), 2)
 
     def __str__(self) -> str:
-        return f"{self.concepto:<25} {self.importe:>10.2f} €  (con IGIC: {self.total:.2f} €)"
+        return f"{self.concepto:<25} {self.importe:>10.2f} €  (con IGIC: {self.total():.2f} €)"
 
 
 class Cliente:
@@ -33,10 +39,11 @@ class Cliente:
         """Suma de los pedidos del cliente con IGIC, redondeada a céntimos."""
         return round(sum(p.importe for p in self.pedidos) * (1 + Pedido.IGIC), 2)
 
-
+    # Mejora respecto a gestor_v0.py: el pedido mayor se muestra con IGIC,
+    # coherente con gasto_total(), que también lo incluye.
     def pedido_mayor(self) -> float:
         """Importe con IGIC del mayor pedido (0 si no hay pedidos)."""
-        return max((p.total for p in self.pedidos), default=0.0)
+        return max((p.total() for p in self.pedidos), default=0.0)
     
     @staticmethod
     def es_correo_valido(correo: str) -> bool:
@@ -58,7 +65,7 @@ class Cliente:
     @classmethod
     def desde_linea(cls, linea: str) -> "Cliente":
         """Crea un cliente a partir de 'Nombre;correo'."""
-        nombre, correo = linea.split(";")
+        nombre, correo, = linea.split(";")
         return cls(nombre, correo)
 
     def __str__(self) -> str:

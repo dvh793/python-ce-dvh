@@ -14,6 +14,14 @@ IGIC = 0.07  # impuesto aplicado al gasto total
 agenda: dict[str, dict] = {}
 
 
+def es_correo_valido(correo: str) -> bool:
+    """Un @, usuario no vacío y un punto en el dominio."""
+    if correo.count("@") != 1:
+        return False
+    usuario, dominio = correo.split("@")
+    return bool(usuario) and "." in dominio
+
+
 def alta(nombre: str, correo: str) -> bool:
     """Da de alta un cliente. Devuelve False si el correo no es válido o ya existe."""
     nombre = nombre.strip().title()
