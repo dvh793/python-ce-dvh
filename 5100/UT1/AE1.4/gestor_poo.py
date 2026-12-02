@@ -4,6 +4,9 @@ Ampliación: cada pedido guarda un concepto (clase Pedido) y el menú
 incluye la opción 6, «Ver pedidos de un cliente».
 Mejora: la opción 4 muestra el pedido mayor con IGIC.
 """
+from operator import attrgetter
+
+
 class Pedido:
     IGIC = 0.07
     def __init__(self, importe: float, concepto: str = "varios"):
@@ -21,16 +24,24 @@ class Pedido:
 
 
 class Cliente:
-    def __init__(self,nombre: str, correo: str):
+    def __init__(self,nombre: str, correo: str, nif: str = "", importes: list[float] = None):
         nombre = nombre.strip()
         correo = correo.strip().lower()
+        nif = nif.strip()
+        
         if not nombre:
             raise ValueError("El nombre no puede estar vacío")
         if not self.es_correo_valido(correo):
             raise ValueError(f"Correo no válido: {correo!r}")
+        if not nif or not self.nif_valido(nif):
+            raise ValueError(f"NIF no válido: {nif!r}")
+        
         self.nombre = nombre.title()
         self.correo = correo
+        self.nif = nif
+        self.importes = importes or []
         self.pedidos: list[Pedido] = []
+        self.contactos: list[Contacto] = []
 
     def registrar_pedido(self, pedido: Pedido) -> None:
         self.pedidos.append(pedido)
@@ -45,6 +56,15 @@ class Cliente:
         """Importe con IGIC del mayor pedido (0 si no hay pedidos)."""
         return max((p.total() for p in self.pedidos), default=0.0)
     
+    def anadir_contacto(self, contacto: "Contacto") -> None:
+        self.contactos.append(contacto)
+    
+    def eliminar_contacto(self, contacto: "Contacto") -> None:
+        if contacto in self.contactos:
+            self.contactos.remove(contacto)
+        else:
+            raise ValueError("El contacto no existe")
+    
     @staticmethod
     def es_correo_valido(correo: str) -> bool:
         """Un @, usuario no vacío y un punto en el dominio."""
@@ -52,7 +72,28 @@ class Cliente:
             return False
         usuario, dominio = correo.split("@")
         return bool(usuario) and "." in dominio
+    
+    @staticmethod
+    def nif_valido(doc) -> bool:
+        if not isinstance(doc, str):
+            return False
+        doc = doc.strip().upper()
+        if len(doc) != 9:
+            return False
 
+        digitos = "0123456789"
+        letras = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+        # NIF: 8 dígitos + letra
+        if all(c in digitos for c in doc[:8]) and doc[8] in letras:
+            return True
+
+        # CIF: letra + 7 dígitos + carácter de control (dígito o letra)
+        if doc[0] in letras and all(c in digitos for c in doc[1:8]) and doc[8] in digitos + letras:
+            return True
+
+        return False
+        
     @staticmethod
     def categoria(gasto: float) -> str:
         """oro >= 1000, plata >= 500, bronce el resto."""
@@ -64,13 +105,13 @@ class Cliente:
 
     @classmethod
     def desde_linea(cls, linea: str) -> "Cliente":
-        """Crea un cliente a partir de 'Nombre;correo'."""
-        nombre, correo, = linea.split(";")
-        return cls(nombre, correo)
+        """Crea un cliente a partir de 'Nombre;correo;nif'."""
+        nombre, correo, nif, *importes = linea.split(";")
+        return cls(nombre, correo, nif, [float(i) for i in importes])
 
     def __str__(self) -> str:
         gasto = self.gasto_total()
-        return (f"{self.nombre:<20} {self.correo:<25} {len(self.pedidos):>3} pedidos "
+        return (f"{self.nombre:<20} {self.correo:<25} {self.nif:<10} {len(self.pedidos):>3} pedidos "
                 f"{gasto:>10.2f} €  {Cliente.categoria(gasto)}")
 
 
@@ -78,10 +119,13 @@ class GestorClientes:
     def __init__(self):
         self.clientes = {}
 
-    def alta(self, nombre: str, correo: str) -> Cliente:
-        cliente = Cliente(nombre, correo)
+    def alta(self, nombre: str, correo: str, nif: str) -> Cliente:
+        cliente = Cliente(nombre, correo, nif)
         if cliente.correo in self.clientes:
             raise ValueError(f"Ya existe un cliente con el correo {cliente.correo}")
+        for otro in self.clientes.values():
+            if otro.nif == cliente.nif:
+                raise ValueError(f"Ya existe un cliente con el NIF {cliente.nif}")
         self.clientes[cliente.correo] = cliente
         return cliente
 
@@ -90,6 +134,16 @@ class GestorClientes:
 
     def buscar(self, correo: str) -> Cliente | None:
         return self.clientes.get(correo.strip().lower())
+    
+    def buscar_por_nombre(self, nombre: str) -> list[Cliente]:
+        texto = nombre.strip().lower()
+        clientes = []
+        for cliente in self.clientes.values():
+            nombre_cliente = cliente.nombre.lower()
+            if texto in nombre_cliente:
+                clientes.append(cliente)
+        return clientes
+    
 
     def registrar_pedido(self, correo: str, importe: float, concepto: str = "varios") -> Pedido:
         cliente = self.buscar(correo)
@@ -99,20 +153,61 @@ class GestorClientes:
         cliente.registrar_pedido(pedido)
         return pedido
         
-    def listar(self) -> list[Cliente]:
-        return sorted(self.clientes.values(), key=lambda c: c.gasto_total(), reverse=True)
+    def listar(self, orden: str = "nombre") -> list[Cliente]:
+        if orden == "nombre":
+            return sorted(self.clientes.values(), key=attrgetter("nombre"))
+        elif orden == "gasto":
+            return sorted(self.clientes.values(), key=Cliente.gasto_total, reverse=True)
+        else:
+            raise ValueError(f"Orden no válido: {orden!r}")
+        
+    def estadisticas(self) -> dict:
+        clientes = list(self.clientes.values())
+        total = len(clientes)
 
+        # Gasto medio
+        gasto_medio = 0.0
+        if total > 0:
+            suma = 0.0
+            for cliente in clientes:
+                suma += cliente.gasto_total()
+            gasto_medio = suma / total
+
+        # Cliente con más pedidos
+        for cliente in clientes:
+            if len(cliente.pedidos) > max_pedidos:
+                max_pedidos = len(cliente.pedidos)
+                mas_pedidos = cliente.nombre
+
+        # Clientes por categoría
+        categorias = {}
+        for cliente in clientes:
+            cat = Cliente.categoria(cliente.gasto_total())
+            if cat in categorias:
+                categorias[cat] += 1
+            else:
+                categorias[cat] = 1
+
+        return {
+            "clientes": total,
+            "gasto_medio": gasto_medio,
+            "mas_pedidos": mas_pedidos,
+            "categorias": categorias,
+        }
+        
+        
+        
     @classmethod
     def con_datos_de_ejemplo(cls) -> "GestorClientes":
         """Crea un gestor con unos clientes para no empezar vacío."""
         gestor = cls()
-        gestor.alta("Ana Pérez", "ana@correo.es")
+        gestor.alta("Ana Pérez", "ana@correo.es", "12345678Z")
         gestor.registrar_pedido("ana@correo.es", 120.0)
         gestor.registrar_pedido("ana@correo.es", 80.5)
-        gestor.alta("Hotel Teide Mar", "compras@teidemar.es")
+        gestor.alta("Hotel Teide Mar", "compras@teidemar.es", "B12345674")
         gestor.registrar_pedido("compras@teidemar.es", 950.0)
         gestor.registrar_pedido("compras@teidemar.es", 310.0)
-        gestor.alta("Bodegas Tacoronte", "info@bodegastacoronte.es")
+        gestor.alta("Bodegas Tacoronte", "info@bodegastacoronte.es", "B87654321")
         return gestor
 
 class Contacto:
@@ -129,18 +224,19 @@ class Contacto:
         self.cargo = cargo
 
     @staticmethod
-    def telefono_valido(t):
-        if len(t) != 9:
+    def telefono_valido(t) -> bool:
+        if not isinstance(t, str):
             return False
-        return True
+        if t.startswith("+34"):
+            t = t[3:]
+        return len(t) == 9
 
-    def __str__(self):
-        pass
+    def __str__(self) -> str:
+        return f"Contacto: {self.nombre} | {self.telefono} | {self.cargo}"
 
     def __repr__(self):
-        pass
+        return (f"Contacto (nombre={self.nombre!r}, telefono={self.telefono!r}, cargo={self.cargo!r})")
 
-    
 
 def menu(gestor: GestorClientes) -> None:
     opciones = {"1": "Alta de cliente", "2": "Baja de cliente", "3": "Registrar pedido",
@@ -158,8 +254,9 @@ def menu(gestor: GestorClientes) -> None:
         elif opcion == "1":
             nombre = input("  Nombre: ")
             correo = input("  Correo: ")
+            nif = input("  NIF: ")
             try:
-                gestor.alta(nombre, correo)
+                gestor.alta(nombre, correo, nif)
                 print("  Alta correcta.")
             except ValueError as e:
                 print(f"  No se pudo dar de alta: {e}")
