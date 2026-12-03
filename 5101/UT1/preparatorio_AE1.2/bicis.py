@@ -77,7 +77,36 @@ print(df)
 print(df.loc[(df.viajes >= 75) & (df.zona == "centro") ,["estacion","viajes","rotacion"]].sort_values("rotacion",ascending=False))
 
 print("Apartado 5")
-#Carga el CSV con pandas desde el archivo y explóralo antes de tratarlo: tamaño, columnas, primeras y últimas filas, tipos, huecos y resumen del contenido. 
-#Después convierte la columna fecha a tipo fecha y muestra las dimensiones de la tabla y el tipo de esa columna.
-df = pd.read_csv("viajes.csv", parse_dates=["fecha"])
-print(f"{df} {df.shape} | tipo de fecha: {df.fecha.dtype}")
+# Carga el CSV con pandas desde el archivo y explóralo antes de tratarlo: tamaño, columnas, primeras y últimas filas, tipos, huecos y resumen del contenido. Después convierte la columna fecha a tipo fecha y muestra las dimensiones de la tabla y el tipo de esa columna.
+df = pd.read_csv("viajes.csv")
+
+print(f"Tamaño: {df.shape}")
+print(f"Columnas: {list(df.columns)}")
+print("Primeras filas:")
+print(df.head())
+print("Últimas filas:")
+print(df.tail())
+print("Tipos:")
+print(df.dtypes)
+print("Huecos por columna:")
+print(df.isna().sum())
+print("Resumen:")
+print(df.describe(include="all"))
+
+# Conversión de la fecha
+df["fecha"] = pd.to_datetime(df["fecha"])
+print(f"Dimensiones: {df.shape} | tipo de fecha: {df['fecha'].dtype}")
+
+# A partir de las fechas, selecciona la ventana del 1 al 20 de marzo de 2026, ambos incluidos. Conserva solo los registros de ESP o RAM con al menos 100 km. Muestra las filas seleccionadas.
+en_ventana = df["fecha"].between("2026-03-01", "2026-03-20")
+estacion_ok = df["estacion"].isin(["ESP", "RAM"])
+km_ok = df["km"] >= 100
+
+seleccion = df[en_ventana & estacion_ok & km_ok]
+print(seleccion)
+
+# Trabaja sobre una copia de la selección. Añade la columna rendimiento dividiendo los km entre los anclajes y muestra las dos lecturas de mayor rendimiento, en orden descendente, con su fecha, estación y rendimiento.
+sel = seleccion.copy()
+sel["rendimiento"] = sel["km"] / sel["anclajes"]
+top2 = sel.nlargest(2, "rendimiento")[["fecha", "estacion", "rendimiento"]]
+print(top2)
