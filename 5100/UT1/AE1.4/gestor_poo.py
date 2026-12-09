@@ -24,22 +24,21 @@ class Pedido:
 
 
 class Cliente:
-    def __init__(self,nombre: str, correo: str, nif: str = "", importes: list[float] = None):
+    def __init__(self,nombre: str, correo: str, nif: str):
         nombre = nombre.strip()
         correo = correo.strip().lower()
-        nif = nif.strip()
+        nif = nif.replace(" ", "").upper()
         
         if not nombre:
             raise ValueError("El nombre no puede estar vacío")
         if not self.es_correo_valido(correo):
             raise ValueError(f"Correo no válido: {correo!r}")
-        if not nif or not self.nif_valido(nif):
+        if not self.nif_valido(nif):
             raise ValueError(f"NIF no válido: {nif!r}")
         
         self.nombre = nombre.title()
         self.correo = correo
         self.nif = nif
-        self.importes = importes or []
         self.pedidos: list[Pedido] = []
         self.contactos: list[Contacto] = []
 
@@ -59,11 +58,13 @@ class Cliente:
     def anadir_contacto(self, contacto: "Contacto") -> None:
         self.contactos.append(contacto)
     
-    def eliminar_contacto(self, contacto: "Contacto") -> None:
-        if contacto in self.contactos:
-            self.contactos.remove(contacto)
-        else:
-            raise ValueError("El contacto no existe")
+    def eliminar_contacto(self, nombre: str) -> bool:
+        nombre = nombre.strip().title()
+        for contacto in self.contactos:
+            if contacto.nombre == nombre:
+                self.contactos.remove(contacto)
+                return True
+        return False
     
     @staticmethod
     def es_correo_valido(correo: str) -> bool:
@@ -105,9 +106,12 @@ class Cliente:
 
     @classmethod
     def desde_linea(cls, linea: str) -> "Cliente":
-        """Crea un cliente a partir de 'Nombre;correo;nif'."""
+        """Crea un cliente a partir de 'nombre;correo;nif;importe;importe…'."""
         nombre, correo, nif, *importes = linea.split(";")
-        return cls(nombre, correo, nif, [float(i) for i in importes])
+        cliente = cls(nombre, correo, nif)
+        for importe in importes:
+            cliente.registrar_pedido(Pedido(float(importe)))
+        return cliente
 
     def __str__(self) -> str:
         gasto = self.gasto_total()
@@ -118,9 +122,8 @@ class Cliente:
 class GestorClientes:
     def __init__(self):
         self.clientes = {}
-
-    def alta(self, nombre: str, correo: str, nif: str) -> Cliente:
-        cliente = Cliente(nombre, correo, nif)
+        
+    def anadir(self, cliente: Cliente) -> Cliente:
         if cliente.correo in self.clientes:
             raise ValueError(f"Ya existe un cliente con el correo {cliente.correo}")
         for otro in self.clientes.values():
@@ -128,6 +131,9 @@ class GestorClientes:
                 raise ValueError(f"Ya existe un cliente con el NIF {cliente.nif}")
         self.clientes[cliente.correo] = cliente
         return cliente
+    
+    def alta(self, nombre: str, correo: str, nif: str) -> Cliente:
+        return self.anadir(Cliente(nombre, correo, nif))
 
     def baja(self, correo: str) -> bool:
         return self.clientes.pop(correo.strip().lower(), None) is not None
@@ -174,6 +180,8 @@ class GestorClientes:
             gasto_medio = suma / total
 
         # Cliente con más pedidos
+        max_pedidos = -1
+        mas_pedidos = ""
         for cliente in clientes:
             if len(cliente.pedidos) > max_pedidos:
                 max_pedidos = len(cliente.pedidos)
@@ -216,9 +224,10 @@ class Contacto:
         nombre = nombre.strip()
         if not nombre:
             raise ValueError("El nombre no puede estar vacío")
-        telefono = telefono.strip()
-        if not telefono:
-            raise ValueError("El telefono no puede estar vacío")
+        telefono = telefono.replace(" ", "")
+        if not Contacto.telefono_valido(telefono):
+            raise ValueError("El teléfono no es válido")
+
         self.nombre = nombre.title()
         self.telefono =  telefono
         self.cargo = cargo
@@ -229,13 +238,14 @@ class Contacto:
             return False
         if t.startswith("+34"):
             t = t[3:]
-        return len(t) == 9
+        return len(t) == 9 and t.isdigit()
+
 
     def __str__(self) -> str:
         return f"Contacto: {self.nombre} | {self.telefono} | {self.cargo}"
 
     def __repr__(self):
-        return (f"Contacto (nombre={self.nombre!r}, telefono={self.telefono!r}, cargo={self.cargo!r})")
+        return (f"Contacto(nombre={self.nombre!r}, telefono={self.telefono!r}, cargo={self.cargo!r})")
 
 
 def menu(gestor: GestorClientes) -> None:

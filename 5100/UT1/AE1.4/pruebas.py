@@ -1,63 +1,40 @@
-"""Pruebas manuales de gestor_poo.py (UT1 · AE1.3)."""
-
-from gestor_poo import Cliente, GestorClientes, Pedido
+"""Pruebas de gestor_poo.py (UT1 · AE1.4)."""
+from gestor_poo import Cliente, Contacto, GestorClientes
 
 gestor = GestorClientes()
-gestor.alta("ana pérez", "Ana@Correo.ES")
-luis = gestor.alta("Luis Yeray", "luis@correo.es")
-gestor.registrar_pedido("luis@correo.es", 600, "placas")
-gestor.registrar_pedido("luis@correo.es", 400.5)
-carla = Cliente.desde_linea("Carla Díaz;carla@correo.es")
 
-# --- errores provocados y capturados ---
+pepe = gestor.alta("pepe garcia", "Pepe@Pepe.ES", "12345678z")
+jose = gestor.alta("Jose Lopez", "jose@joSe.es", "87654321X")
+gestor.anadir(Cliente.desde_linea("Juan Martin;juan@correo.es;B12345674;300;150"))
+gestor.anadir(Cliente.desde_linea("Paco Perez;paco@correo.es;11111111H;900;400"))
+
+gestor.registrar_pedido("jose@jose.es", 600, "placas")
+gestor.registrar_pedido("pepe@pepe.es", 120)
+pepe.anadir_contacto(Contacto("rosa ruiz", "612 345 678", "Compras"))
+jose.anadir_contacto(Contacto("manolo gil", "+34 699 111 222"))
+
+print("Por nombre:")
+for c in gestor.listar("nombre"):
+    print(" ", c)
+print("Por gasto:")
+for c in gestor.listar("gasto"):
+    print(" ", c)
+print("Busqueda 'jose':", [c.nombre for c in gestor.buscar_por_nombre("jose")])
+print("Estadisticas:", gestor.estadisticas())
+
 try:
-    gestor.alta("Otra Ana", "ana@correo.es")
-except ValueError as err:
-    print("Error (correo repetido):", err)
+    gestor.alta("Antonio", "antonio@correo.es", "1234")
+except ValueError as e:
+    print("Error (NIF invalido):", e)
 try:
-    gestor.alta("Pepe", "pepe-sin-arroba.es")
-except ValueError as err:
-    print("Error (correo inválido):", err)
+    gestor.alta("Otro Pepe", "pepe@pepe.es", "22222222J")
+except ValueError as e:
+    print("Error (correo duplicado):", e)
 try:
-    gestor.registrar_pedido("luis@correo.es", -50)
-except ValueError as err:
-    print("Error (importe no válido):", err)
-
-# --- listado ---
-print(len(gestor.clientes), gestor.buscar("LUIS@correo.es") is luis)
-for c in gestor.listar():
-    print(c)
-print(carla, "|", carla.pedidos)
-
-# --- ampliación: conceptos y pedidos de un cliente ---
-for i, pedido in enumerate(luis.pedidos, start=1):
-    print(f"{i:>3}. {pedido}")
-
-print(gestor.baja("ana@correo.es"), gestor.baja("nadie@correo.es"), len(gestor.clientes))
-
-# --- comprobaciones automáticas ---
-assert len(luis.pedidos) == 2, "luis debería tener 2 pedidos"
-assert luis.gasto_total() == 1070.54, f"gasto de luis: {luis.gasto_total()}"
-assert Cliente.categoria(luis.gasto_total()) == "oro", "luis debería ser oro"
-assert Cliente.categoria(carla.gasto_total()) == "bronce", "carla debería ser bronce"
-assert carla.nombre == "Carla Díaz" and carla.correo == "carla@correo.es"
-assert gestor.buscar("ana@correo.es") is None, "ana sigue encontrándose tras la baja"
-assert len(gestor.clientes) == 1, "la baja no ha reducido el gestor"
-# ampliación
-assert luis.pedidos[0].concepto == "placas"
-assert luis.pedidos[1].concepto == "varios", "el concepto por defecto debería ser 'varios'"
-assert luis.pedido_mayor() == 642.0, f"pedido mayor con IGIC: {luis.pedido_mayor()}"
-assert Pedido(100).total() == 107.0
-# errores
-for nombre, correo in [("Otro Luis", "LUIS@correo.es"), ("Pepe", "pepe@sinpunto")]:
-    try:
-        gestor.alta(nombre, correo)
-        raise AssertionError(f"{correo!r} debería dar ValueError")
-    except ValueError:
-        pass
+    gestor.alta("Otro Jose", "otro@correo.es", "87654321x")
+except ValueError as e:
+    print("Error (NIF duplicado):", e)
 try:
-    Pedido(0)
-    raise AssertionError("un importe 0 debería dar ValueError")
-except ValueError:
-    pass
-print("todas las comprobaciones pasan")
+    Contacto("Juan", "123")
+except ValueError as e:
+    print("Error (telefono invalido):", e)
