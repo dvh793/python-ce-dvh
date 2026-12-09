@@ -23,3 +23,10 @@ total_np = kwh.sum()     # vectorizado
 t_np = time.perf_counter() - t
 
 print(f"bucle: {t_bucle*1000:.0f} ms  numpy: {t_np*1000:.1f} ms  x{t_bucle/t_np:.0f} mas rapido")
+
+
+
+
+
+
+
